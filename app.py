@@ -1692,6 +1692,13 @@ if "user" not in st.session_state:
 # ---------- From here on, the user is logged in ----------
 user = st.session_state.user
 
+# The saved light / dark choice (read once per visit)
+if "theme" not in st.session_state:
+    try:
+        st.session_state.theme = store_get(f"{user['id']}_prefs", {}).get("theme", "light")
+    except Exception:
+        st.session_state.theme = "light"
+
 # Put the login cookie in the browser (only right after logging in)
 if st.session_state.get("pending_cookie"):
     cookie_script(st.session_state.pop("pending_cookie"), SESSION_DAYS)
@@ -1755,6 +1762,115 @@ def nav_button(name, prefix):
     )
 
 
+# ---------- Light / dark mode ----------
+# The choice is saved with the account (userdata/<id>_prefs), so it is still there after a reload or on another device.
+DARK_CSS = """
+<style>
+.stApp { background: #07140e !important; color: #e4f2ea; }
+.stApp::before { opacity: .22; }
+.stApp::after { opacity: .18; }
+header[data-testid="stHeader"] { background: transparent !important; }
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp label, .stApp .stMarkdown p, .stApp [data-testid="stWidgetLabel"] p,
+.brand b, .account b, .bighead, .card h3, .tip b, .expect h3, .step { color: #e4f2ea; }
+.stApp [data-testid="stMarkdownContainer"] p, .stApp [data-testid="stMarkdownContainer"] li, .stApp [data-testid="stMarkdownContainer"] strong { color: #e4f2ea; }
+.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { color: #9bb8a7 !important; }
+.lead, .card p, .expect ul, .tip, .toolshead, .aihead, .account small, .footer, .chathint { color: #9bb8a7 !important; }
+div[data-testid="stMarkdownContainer"] p.sectionhead { color: #e4f2ea !important; }
+div[data-testid="stMarkdownContainer"] p.sectionsub { color: #9bb8a7 !important; }
+.account b { color: #e4f2ea !important; }
+.card, .tip, .expect, .step, div[data-testid="stMetric"], div[data-testid="stExpander"], div[class*="st-key-chatbox_"] {
+    background: #0e2118 !important; border-color: #1f3d2e !important; box-shadow: none !important; }
+.expect { border-color: #2a5a43 !important; }
+.card:hover { border-color: #3fae78 !important; }
+.tip b { color: #e4f2ea !important; }
+.step { color: #e4f2ea !important; }
+.mock { background: #0e2118 !important; color: #e4f2ea !important; box-shadow: none !important; border: 1px solid #1f3d2e; }
+.mock p { color: #cfe3d6 !important; }
+.mock-chip { background: #1b4a2f !important; color: #b4f080 !important; }
+.mock-tags span { background: #17382a !important; color: #bcd6c5 !important; }
+.chip-line { color: #bcd6c5 !important; border-color: #2a4d3b !important; }
+.footer { border-top-color: #1f3d2e !important; }
+.footer a, .footer a:visited { color: #9be564 !important; }
+div[data-testid="stVerticalBlockBorderWrapper"] { border-color: #1f3d2e !important; }
+label[data-testid="stRadioOption"] p { color: #bcd6c5 !important; }
+label[data-testid="stRadioOption"]:hover { background: #12291d !important; }
+label[data-testid="stRadioOption"][data-selected="true"] p { color: #9be564 !important; }
+button[data-baseweb="tab"] p { color: #9bb8a7 !important; }
+button[data-baseweb="tab"][aria-selected="true"] p { color: #9be564 !important; }
+div[data-baseweb="tab-border"] { background-color: #1f3d2e !important; }
+div[data-baseweb="tab-highlight"] { background-color: #9be564 !important; }
+
+div.st-key-topnav { background: #0b2a1d !important; border-bottom: 1px solid #1f3d2e; box-shadow: none !important; }
+/* text boxes and dropdowns */
+div[data-baseweb="textarea"], div[data-baseweb="input"], div[data-baseweb="base-input"],
+[data-testid="stTextAreaRootElement"], [data-testid="stTextInputRootElement"], [data-testid="stNumberInputContainer"],
+.react-aria-ComboBox, .react-aria-ComboBox [role="group"], .react-aria-Select, .react-aria-Select [role="group"],
+div[data-baseweb="select"], div[data-baseweb="select"] > div, div[data-baseweb="select"] > div > div {
+    background: #0e2118 !important; border-color: #2a4d3b !important; }
+textarea, input { background: transparent !important; color: #e4f2ea !important; -webkit-text-fill-color: #e4f2ea !important; caret-color: #9be564; }
+textarea::placeholder, input::placeholder { color: #6f8f7e !important; -webkit-text-fill-color: #6f8f7e !important; }
+[data-testid="stSelectbox"] [data-baseweb="select"] * { color: #e4f2ea !important; }
+[data-testid="stSelectbox"] svg, [data-baseweb="select"] svg { fill: #9bb8a7 !important; }
+div[class*="st-key-chatbox_"] div[data-baseweb="textarea"], div[class*="st-key-chatbox_"] div[data-baseweb="base-input"],
+div[class*="st-key-chatbox_"] [data-testid="stTextAreaRootElement"] { background: transparent !important; border: none !important; }
+div[data-testid="stProgress"] div[data-testid="stProgressBarTrack"], div[data-testid="stProgressBarTrack"] { background: #17382a !important; }
+[data-testid="stFileUploaderDropzone"] { background: #0e2118 !important; border-color: #2a4d3b !important; }
+[data-testid="stFileUploaderDropzone"] * { color: #bcd6c5 !important; }
+
+/* menus that open (tools, account, language, AI) */
+.react-aria-Popover, .react-aria-ListBox, .react-aria-ListBox [role="option"], div[data-testid="stPopoverBody"], div[data-baseweb="popover"] > div, ul[role="listbox"], div[data-baseweb="menu"] {
+    background: #0b1c14 !important; border: 1px solid #1f3d2e !important; }
+div[data-testid="stPopoverBody"] p, div[data-testid="stPopoverBody"] span { color: #e4f2ea; }
+.react-aria-ListBox [role="option"], .react-aria-ListBox [role="option"] * { color: #e4f2ea !important; }
+ul[role="listbox"] li, ul[role="listbox"] li * { color: #e4f2ea !important; background: transparent !important; }
+.react-aria-ListBox [role="option"]:hover, .react-aria-ListBox [role="option"][data-focused], ul[role="listbox"] li:hover, ul[role="listbox"] li[aria-selected="true"] { background: #17382a !important; }
+div[class*="st-key-navt_"] button p, div[class*="st-key-navm_"] button p { color: #e4f2ea !important; }
+div[class*="st-key-navt_"] button:hover, div[class*="st-key-navm_"] button:hover { background: #12291d !important; }
+div[class*="st-key-navt_"] button:hover { border-color: #1f3d2e !important; }
+div[class*="st-key-navt_"] button > div > span > span:first-child { background: #17382a !important; }
+div[class*="st-key-navt_"] button [data-testid="stIconMaterial"] { color: #9be564 !important; }
+div[class*="st-key-navt_"] button:hover > div > span > span:first-child { background: #16a05a !important; }
+div[class*="st-key-navt_"] button:hover [data-testid="stIconMaterial"] { color: #ffffff !important; }
+div[class*="st-key-navt_"] button [data-testid="stMarkdownContainer"] p { color: #9bb8a7 !important; }
+div[class*="st-key-navt_"] button [data-testid="stMarkdownContainer"] strong { color: #e4f2ea !important; }
+div[class*="st-key-navt_"] button[data-testid^="stBaseButton-primary"], div[class*="st-key-navm_"] button[data-testid^="stBaseButton-primary"] { background: #12291d !important; border-color: #2a5a43 !important; }
+div[class*="st-key-navt_"] button[data-testid^="stBaseButton-primary"] [data-testid="stMarkdownContainer"] strong,
+div[class*="st-key-navm_"] button[data-testid^="stBaseButton-primary"] p, div[class*="st-key-navm_"] button[data-testid^="stBaseButton-primary"] span { color: #9be564 !important; }
+div[class*="st-key-navt_"] button[data-testid^="stBaseButton-primary"] [data-testid="stMarkdownContainer"] p { color: #9bb8a7 !important; }
+div[class*="st-key-aisel_"] button, div[class*="st-key-langsel_land"] button { background: #12291d !important; border: 1px solid #2a4d3b !important; }
+div[class*="st-key-aisel_"] button, div[class*="st-key-aisel_"] button *, div[class*="st-key-langsel_land"] button, div[class*="st-key-langsel_land"] button * { color: #e4f2ea !important; }
+div[class*="st-key-plus_"] button { background: #12291d !important; border: 1px solid #2a4d3b !important; }
+div[class*="st-key-plus_"] button, div[class*="st-key-plus_"] button * { color: #e4f2ea !important; }
+.chip-ok { color: #9be564 !important; background: rgba(155,229,100,.12) !important; border-color: rgba(155,229,100,.35) !important; }
+
+/* buttons, alerts, code */
+button[data-testid^="stBaseButton-secondary"] { border-color: #2a4d3b !important; background: transparent !important; }
+button[data-testid^="stBaseButton-secondary"], button[data-testid^="stBaseButton-secondary"] * { color: #e4f2ea !important; }
+button[data-testid^="stBaseButton-secondary"]:hover { border-color: #9be564 !important; }
+button[data-testid^="stBaseButton-secondary"]:hover, button[data-testid^="stBaseButton-secondary"]:hover * { color: #9be564 !important; }
+div[data-testid="stAlert"], div[data-testid="stAlertContainer"] { background: #0e2118 !important; border: 1px solid #1f3d2e; border-radius: 10px; }
+div[data-testid="stAlert"] * { color: #e4f2ea !important; }
+pre, code, [data-testid="stCode"], [data-testid="stCodeBlock"] { background: #0a1a12 !important; color: #d6ecde !important; }
+[data-testid="stExpander"] summary, [data-testid="stExpander"] summary * { color: #e4f2ea !important; }
+[data-testid="stExpander"] details { border-color: #1f3d2e !important; }
+hr { border-color: #1f3d2e !important; }
+[data-testid="stSpinner"] * { color: #bcd6c5 !important; }
+hr, [data-testid="stDivider"] { border-color: #1f3d2e !important; }
+</style>
+"""
+
+
+def toggle_theme():
+    """Switch between light and dark and remember it for this account."""
+    new = "light" if st.session_state.get("theme") == "dark" else "dark"
+    st.session_state.theme = new
+    try:
+        store_set(f"{st.session_state.user['id']}_prefs", {"theme": new})
+    except Exception:
+        pass   # the switch still works for this visit even if saving failed
+
+
+
 def top_nav():
     page_now = st.session_state.page
     with st.container(key="topnav", horizontal=True, vertical_alignment="center"):
@@ -1781,6 +1897,11 @@ def top_nav():
                     nav_button(name, "navm")
         # Account menu and Log out
         with st.container(key="topnav_right", horizontal=True, vertical_alignment="center"):
+            dark_now = st.session_state.get("theme") == "dark"
+            st.button(
+                "", icon=":material/light_mode:" if dark_now else ":material/dark_mode:", key="theme_toggle",
+                on_click=toggle_theme, help=t("Switch to light mode") if dark_now else t("Switch to dark mode"),
+            )
             lang_picker("top")
             has_key = bool(get_key(ai))
             with st.popover(
@@ -1806,6 +1927,12 @@ def top_nav():
             st.button(t("Log out"), icon=":material/logout:", on_click=log_out, key="logout_top")
 
 
+st.markdown(
+    "<style>:where(.stApp *){transition: background-color .3s ease, color .3s ease, border-color .3s ease;}"
+    "div.st-key-theme_toggle button { padding: 8px 10px !important; min-width: 0; }</style>",
+    unsafe_allow_html=True,
+)
+st.markdown(DARK_CSS if st.session_state.get("theme") == "dark" else "<style></style>", unsafe_allow_html=True)
 top_nav()
 
 # ---------- Home ----------

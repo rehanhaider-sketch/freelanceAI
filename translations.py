@@ -1,4 +1,4 @@
-# All translations for Gigflare live in this file.
+# All translations for FreelanceAI live in this file.
 # Each line is:  "English text": (Roman Urdu, German, Spanish, French)
 # If a text is missing here, the app simply shows the English text.
 # The pieces like {ai} or {n} are filled in by the app, so keep them as they are.
@@ -40,6 +40,8 @@ TEXTS = {
     "Answer a client in the right tone": ("Client ko sahi andaz mein jawab dein", "Antworte Kunden im richtigen Ton", "Responde al cliente con el tono adecuado", "Répondez au client sur le bon ton"),
     "Improve your headline and bio": ("Apni headline aur bio behtar banayein", "Verbessere Überschrift und Bio", "Mejora tu titular y tu biografía", "Améliorez votre titre et votre bio"),
     "Language": ("Zaban", "Sprache", "Idioma", "Langue"),
+    "Switch to dark mode": ("Dark mode on karein", "Dunkelmodus einschalten", "Activar modo oscuro", "Activer le mode sombre"),
+    "Switch to light mode": ("Light mode on karein", "Hellmodus einschalten", "Activar modo claro", "Activer le mode clair"),
 
     # ----- Account menu -----
     "connected": ("connected", "verbunden", "conectado", "connecté"),
@@ -51,7 +53,7 @@ TEXTS = {
     "Choose the AI": ("AI chunein", "KI wählen", "Elige la IA", "Choisir l'IA"),
     "Best answers. Reads images and PDFs.": ("Behtareen jawab. Images aur PDFs parhta hai.", "Beste Antworten. Liest Bilder und PDFs.", "Mejores respuestas. Lee imágenes y PDF.", "Meilleures réponses. Lit les images et les PDF."),
     "Very fast. Reads text only.": ("Bohat tez. Sirf text parhta hai.", "Sehr schnell. Liest nur Text.", "Muy rápida. Solo lee texto.", "Très rapide. Lit uniquement le texte."),
-    "Many AI models in one. Reads images and PDFs.": ("Bohat se AI models aik mein. Images aur PDFs parhta hai.", "Viele KI-Modelle in einem. Liest Bilder und PDFs.", "Muchos modelos de IA en uno. Lee imágenes y PDF.", "Plusieurs modèles d'IA en un. Lit les images et les PDF."),
+    "Free backup models. Text only.": ("Free backup models. Sirf text.", "Kostenlose Ersatzmodelle. Nur Text.", "Modelos gratuitos de respaldo. Solo texto.", "Modèles de secours gratuits. Texte uniquement."),
     "Needs an API key.": ("API key chahiye.", "Braucht einen API-Schlüssel.", "Necesita una clave API.", "Nécessite une clé API."),
     "Paste the job post here...": ("Job post yahan paste karein...", "Füge hier die Jobanzeige ein ...", "Pega aquí la oferta de trabajo...", "Collez ici l'offre d'emploi..."),
     "Paste the job post here, then press send...": ("Job post yahan paste karein, phir send dabayein...", "Füge hier die Jobanzeige ein und drücke dann auf Senden ...", "Pega aquí la oferta y pulsa enviar...", "Collez ici l'offre, puis appuyez sur envoyer..."),
@@ -121,10 +123,7 @@ TEXTS = {
     "Pick a tone and a language, and get a clear reply ready to send.": ("Andaz aur zaban chunein, aur bhejne ke liye saaf jawab payein.", "Wähle Ton und Sprache und erhalte eine klare, versandfertige Antwort.", "Elige un tono y un idioma y obtén una respuesta clara lista para enviar.", "Choisissez un ton et une langue et obtenez une réponse claire prête à envoyer."),
     "Get a better headline, bio and project descriptions.": ("Behtar headline, bio aur project descriptions payein.", "Erhalte eine bessere Überschrift, Bio und Projektbeschreibungen.", "Obtén un mejor titular, biografía y descripciones de proyectos.", "Obtenez un meilleur titre, une meilleure bio et de meilleures descriptions de projets."),
     "Everything the AI wrote for you is saved here, ready to download.": ("Jo kuch AI ne likha yahan save hai, download ke liye tayar.", "Alles, was die KI für dich geschrieben hat, wird hier gespeichert und kann heruntergeladen werden.", "Todo lo que la IA escribió para ti se guarda aquí, listo para descargar.", "Tout ce que l'IA a écrit pour vous est enregistré ici, prêt à être téléchargé."),
-    "Open": ("Kholein", "Öffnen", "Abrir", "Ouvrir"),
-    "Privacy": ("Privacy", "Datenschutz", "Privacidad", "Confidentialité"),
-    "Terms": ("Sharayat", "Bedingungen", "Términos", "Conditions"),
-    "Not set": ("Muqarrar nahi", "Nicht festgelegt", "Sin definir", "Non défini"),
+    "Open →": ("Kholein →", "Öffnen →", "Abrir →", "Ouvrir →"),
 
     # ----- How it works -----
     "Save your profile": ("Apna profile save karein", "Speichere dein Profil", "Guarda tu perfil", "Enregistrez votre profil"),
@@ -189,7 +188,7 @@ TEXTS = {
     "Keep it short": ("Chhota rakhein", "Fasse dich kurz", "Mantenlo breve", "Restez bref"),
     "Under 200 words is easier to read.": ("200 alfaaz se kam parhna aasaan hota hai.", "Unter 200 Wörtern lässt es sich leichter lesen.", "Menos de 200 palabras es más fácil de leer.", "Moins de 200 mots, c'est plus facile à lire."),
     "Finish with a next step": ("Agle qadam par khatam karein", "Schließe mit einem nächsten Schritt", "Termina con un siguiente paso", "Terminez par une prochaine étape"),
-    "Ask one clear question, like when you can talk.": ("Ek saaf sawal poochein, jaise ke aap kab baat kar sakte hain.", "Stelle eine klare Frage, zum Beispiel wann ihr sprechen könnt.", "Haz una pregunta clara, por ejemplo cuándo podemos hablar.", "Posez une question claire, par exemple quand vous pouvez en parler."),
+    "Ask one clear question, like when you can talk.": ("Ek saaf sawal poochein, jaise ke aap kab baat kar sakte hain.", "Stelle eine klare Frage, zum Beispiel wann ihr sprechen könnt.", "Haz una pregunta clara, por ejemplo cuándo podéis hablar.", "Posez une question claire, par exemple quand vous pouvez en parler."),
     "Choose your level honestly": ("Apna level imandari se chunein", "Wähle dein Level ehrlich", "Elige tu nivel con honestidad", "Choisissez honnêtement votre niveau"),
     "Beginner, Intermediate or Expert changes the price a lot.": ("Beginner, Intermediate ya Expert se price bohat badal jati hai.", "Anfänger, Fortgeschrittener oder Experte verändert den Preis stark.", "Principiante, intermedio o experto cambia mucho el precio.", "Débutant, intermédiaire ou expert change beaucoup le prix."),
     "Check the client's budget": ("Client ka budget dekhein", "Prüfe das Budget des Kunden", "Revisa el presupuesto del cliente", "Vérifiez le budget du client"),
@@ -238,10 +237,6 @@ TEXTS = {
     "Reply": ("Jawab", "Antwort", "Respuesta", "Réponse"),
 
     # ----- Login, sign up, forgot password -----
-    "Pull the string": ("Dori kheenchein", "Zieh an der Schnur", "Tira de la cuerda", "Tirez la ficelle"),
-    "Pull the string to turn on the light": ("Roshni on karne ke liye dori kheenchein", "Zieh an der Schnur, um das Licht einzuschalten", "Tira de la cuerda para encender la luz", "Tirez la ficelle pour allumer la lumière"),
-    "Welcome back": ("Khush aamdeed", "Willkommen zurück", "Bienvenido de nuevo", "Bon retour"),
-    "Log in or create your account": ("Log in karein ya apna account banayein", "Melde dich an oder erstelle dein Konto", "Inicia sesión o crea tu cuenta", "Connectez-vous ou créez votre compte"),
     "Log in": ("Log in", "Anmelden", "Iniciar sesión", "Se connecter"),
     "Sign up": ("Sign up", "Registrieren", "Registrarse", "S'inscrire"),
     "Forgot password": ("Password bhool gaye", "Passwort vergessen", "Olvidé mi contraseña", "Mot de passe oublié"),

@@ -712,6 +712,17 @@ def store_set(name, data):
         json.dump(data, f)
 
 
+def store_delete(name):
+    """Remove one saved item."""
+    client = firestore_client()
+    if client is not None:
+        client.collection("gigflare").document(name).delete()
+        return
+    path = os.path.join(DATA_DIR, f"{name}.json")
+    if os.path.exists(path):
+        os.remove(path)
+
+
 def load_users():
     """Read all accounts (email -> name, salt, password hash)."""
     return store_get("users", {})
@@ -759,8 +770,8 @@ def sign_up(name, email, password, confirm, recovery=""):
         return None, t("Your password needs at least 8 characters.")
     if password != confirm:
         return None, t("The two passwords do not match.")
-    if len(recovery.strip()) < 3:
-        return None, t("Please enter a recovery word (at least 3 characters). You need it if you forget your password.")
+    if len(recovery.strip()) < 6:
+        return None, t("Please enter a recovery word (at least 6 characters). You need it if you forget your password.")
     if email in users:
         return None, t("This email already has an account. Please log in.")
     salt = secrets.token_hex(16)
@@ -779,27 +790,78 @@ def sign_up(name, email, password, confirm, recovery=""):
     return user, ""
 
 
+# Guessing protection: after 5 wrong tries for one email, that email is locked for 15 minutes.
+# The count is saved in the database, so refreshing the page does not reset it.
+MAX_TRIES = 5
+LOCK_MINUTES = 15
+
+
+def lock_name(kind, email):
+    return f"lock_{kind}_" + hashlib.sha256(email.encode()).hexdigest()[:24]
+
+
+def locked_message(kind, email):
+    """Returns a message if this email is locked right now, otherwise an empty string."""
+    try:
+        info = store_get(lock_name(kind, email), {})
+    except Exception:
+        return ""
+    wait = int(info.get("until", 0) - time.time())
+    if wait > 0:
+        return t("Too many wrong tries. Please wait {m} minutes and try again.", m=wait // 60 + 1)
+    return ""
+
+
+def count_failure(kind, email):
+    try:
+        info = store_get(lock_name(kind, email), {})
+        n = info.get("n", 0) + 1 if info.get("until", 0) <= time.time() else info.get("n", 0)
+        info = {"n": n, "until": time.time() + LOCK_MINUTES * 60 if n >= MAX_TRIES else 0}
+        if n >= MAX_TRIES:
+            info["n"] = 0
+        store_set(lock_name(kind, email), info)
+    except Exception:
+        pass
+
+
+def clear_failures(kind, email):
+    try:
+        if store_get(lock_name(kind, email), {}):
+            store_set(lock_name(kind, email), {})
+    except Exception:
+        pass
+
+
 def log_in(email, password):
-    """Check email and password. Returns the user, or None if wrong."""
+    """Check email and password. Returns (user, message). The user is None if wrong or locked."""
     email = email.strip().lower()
+    msg = locked_message("login", email)
+    if msg:
+        return None, msg
     record = load_users().get(email)
-    if record and hmac.compare_digest(hash_password(password, record["salt"]), record["hash"]):
-        return make_user(email, record["name"])
-    return None
+    # Always do the slow hash, so a wrong email and a wrong password take the same time.
+    salt = record["salt"] if record else "00" * 16
+    good = hmac.compare_digest(hash_password(password, salt), record["hash"] if record else "x")
+    if record and good:
+        clear_failures("login", email)
+        return make_user(email, record["name"]), ""
+    count_failure("login", email)
+    return None, t("Wrong email or password.")
 
 
 def reset_password(email, recovery, new_password, confirm):
     """Set a new password if the recovery word is right. Returns (ok, message)."""
     email = email.strip().lower()
-    if st.session_state.get("reset_tries", 0) >= 5:
-        return False, t("Too many tries. Please refresh the page and try again later.")
+    msg = locked_message("reset", email)
+    if msg:
+        return False, msg
     users = load_users()
     record = users.get(email)
     if not record or "rhash" not in record:
-        st.session_state["reset_tries"] = st.session_state.get("reset_tries", 0) + 1
+        count_failure("reset", email)
         return False, t("We could not reset this account. Check the email and the recovery word. Older accounts without a recovery word need a new account.")
     if not hmac.compare_digest(hash_password(recovery.strip().lower(), record["rsalt"]), record["rhash"]):
-        st.session_state["reset_tries"] = st.session_state.get("reset_tries", 0) + 1
+        count_failure("reset", email)
         return False, t("We could not reset this account. Check the email and the recovery word. Older accounts without a recovery word need a new account.")
     if len(new_password) < 8:
         return False, t("Your new password needs at least 8 characters.")
@@ -808,8 +870,10 @@ def reset_password(email, recovery, new_password, confirm):
     salt = secrets.token_hex(16)
     record["salt"] = salt
     record["hash"] = hash_password(new_password, salt)
+    record["pwtime"] = time.time()   # logins made before this moment stop working
     save_users(users)
-    st.session_state["reset_tries"] = 0
+    clear_failures("reset", email)
+    clear_failures("login", email)
     return True, t("Password changed. You can log in now.")
 
 
@@ -826,7 +890,7 @@ def token_key(token):
 def start_session(email):
     """Make a login token. The page puts it in a cookie after the next run."""
     token = secrets.token_urlsafe(32)
-    store_set(token_key(token), {"email": email, "exp": time.time() + SESSION_DAYS * 86400})
+    store_set(token_key(token), {"email": email, "iat": time.time(), "exp": time.time() + SESSION_DAYS * 86400})
     st.session_state["pending_cookie"] = token
 
 
@@ -890,6 +954,9 @@ def restore_session(token=None):
             st.session_state["bad_token"] = True
             return None
         record = load_users().get(saved["email"])
+        if record and saved.get("iat", 0) < record.get("pwtime", 0):
+            st.session_state["bad_token"] = True   # password was reset after this login
+            return None
         return make_user(saved["email"], record["name"]) if record else None
     except Exception:
         return None
@@ -903,6 +970,24 @@ def end_session():
             store_set(token_key(token), {})
     except Exception:
         pass
+
+
+def delete_account():
+    """Erase the account, its profile, history, settings and login codes."""
+    user = st.session_state.user
+    for kind in ("profile", "history", "prefs", "usage"):
+        try:
+            store_delete(f"{user['id']}_{kind}")
+        except Exception:
+            pass
+    try:
+        users = load_users()
+        users.pop(user["email"], None)
+        save_users(users)
+    except Exception:
+        pass
+    end_session()
+    log_out()
 
 
 def log_out():
@@ -1287,9 +1372,44 @@ def check_ready(*needed):
     return True
 
 
+DAILY_AI_LIMIT = 40   # requests per account per day on the shared keys (protects the free quota)
+
+
+def owner_key_in_use(ai):
+    """True when the request will use the key from the secrets, not a key the user typed."""
+    try:
+        name = PROVIDERS[ai]["secret"]
+        return bool(st.secrets.get(name, "") or os.environ.get(name, ""))
+    except Exception:
+        return False
+
+
+def check_daily_limit(ai):
+    """Returns True if this account may send another request today. Counts only the shared keys."""
+    if not owner_key_in_use(ai) or st.session_state.get("saved_key_" + ai):
+        return True
+    name = f"{st.session_state.user['id']}_usage"
+    today = datetime.now().strftime("%Y-%m-%d")
+    try:
+        use = store_get(name, {})
+        if use.get("day") != today:
+            use = {"day": today, "n": 0}
+        if use["n"] >= DAILY_AI_LIMIT:
+            return False
+        use["n"] += 1
+        store_set(name, use)
+    except Exception:
+        pass
+    return True
+
+
 def run_ai(kind, prompt):
     """Call the chosen AI, show the answer, and save it to the history file."""
     ai = st.session_state.ai_pick
+    if not check_daily_limit(ai):
+        st.warning(t("You reached today's limit on the shared AI keys. Come back tomorrow, or paste your own free key in the account menu."))
+        return
+    prompt = prompt[:20000]   # keeps one request from being huge
     extra_text, files, notes = read_attachments(st.session_state.get("attached"), ai)
     for note in notes:
         st.warning(note)
@@ -1520,7 +1640,13 @@ PRIVACY_TEXT = [
     ("How long we keep data",
      "Your data stays until it is deleted. It is kept in the database, so it is not lost when the app goes to sleep or restarts."),
     ("Your choices",
-     "You can ask for your account and saved data to be deleted. {contact}"),
+     "You can delete your account and all saved data yourself: open the account menu and choose Delete my account. "
+     "You can also ask for a copy of your data or for a correction. {contact}"),
+    ("Security",
+     "Passwords and recovery words are never saved as plain text. Wrong guesses lock an email for a short time. "
+     "No online service is perfectly safe, so please use a password you do not use anywhere else."),
+    ("Age",
+     "Gigflare is for people aged 16 or older."),
     ("Changes",
      "If this page changes, the date at the top changes too."),
 ]
@@ -1536,6 +1662,9 @@ TERMS_TEXT = [
     ("What you may not do",
      "Do not use Gigflare for anything illegal, to mislead or spam clients, or to harm others. Do not upload files you have no right to share. "
      "Do not try to break the app, overload it, or get into other people's accounts."),
+    ("Your content",
+     "You keep ownership of what you write and upload. You allow Gigflare to store it and send it to the AI you chose, only to give you your result. "
+     "Do not enter other people's private data without their permission."),
     ("Other companies",
      "Gigflare is not connected to Upwork, Fiverr or Freelancer. Their names are used only to describe the style of a proposal. "
      "The terms of the AI companies you choose also apply when your request is sent to them."),
@@ -1605,14 +1734,14 @@ def landing_page():
                     password = st.text_input(t("Password"), type="password", key="login_password")
                     submit_in = st.form_submit_button(t("Log in"), type="primary")
                 if submit_in:
-                    user = log_in(email, password)
+                    user, login_msg = log_in(email, password)
                     if user:
                         st.session_state.user = user
                         st.session_state.just_logged_in = True
                         start_session(user["email"])
                         st.rerun()
                     else:
-                        st.error(t("Wrong email or password."))
+                        st.error(login_msg)
 
             with tab_up:
                 with st.form("signup_form"):
@@ -1924,6 +2053,11 @@ def top_nav():
                     )
                     st.caption(t("Free key:") + " " + PROVIDERS[ai]["link"])
                 st.button(t("Log out"), icon=":material/logout:", on_click=log_out, key="logout_acct")
+                with st.expander(t("Delete my account")):
+                    st.caption(t("This erases your account, profile and history for good. It cannot be undone."))
+                    sure = st.checkbox(t("Yes, delete everything"), key="delete_sure")
+                    st.button(t("Delete my account"), icon=":material/delete:", key="delete_go",
+                              disabled=not sure, on_click=delete_account)
             st.button(t("Log out"), icon=":material/logout:", on_click=log_out, key="logout_top")
 
 

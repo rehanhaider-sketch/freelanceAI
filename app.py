@@ -1579,6 +1579,16 @@ div.st-key-lampcard [role="tab"][aria-selected="true"], div.st-key-lampcard [rol
 .st-key-lampcard input:autofill { box-shadow: 0 0 0 1000px #070c11 inset !important; -webkit-text-fill-color: #b7fad8 !important; }
 .st-key-lampcard [data-testid="InputInstructions"], .st-key-lampcard [data-testid="InputInstructions"] * { color: #a5aeba !important; background: transparent !important; }
 .st-key-lampcard [data-testid="stForm"] { border: none !important; padding: 0 !important; }
+.st-key-lampcard .codehead { color: #b7fad8 !important; font-family: 'Playfair Display', Georgia, serif; font-weight: 600; font-size: 24px; margin: 6px 0 2px 0; }
+.st-key-lampcard .codetext { color: #b8ced7 !important; font-size: 14px; line-height: 1.5; margin: 0 0 14px 0; word-break: break-all; }
+.st-key-lampcard .codetext b { color: #4ef29f !important; font-weight: 600; }
+.st-key-codebox [data-testid="InputInstructions"] { display: none !important; }
+.st-key-lampcard input[aria-label="6-digit code"] { text-align: center; font-size: 26px !important; letter-spacing: 0.5em; font-weight: 600; }
+.st-key-lampcard button[data-testid="stBaseButton-secondary"] { background: transparent !important; border: 1px solid rgba(45, 240, 141, 0.45) !important; border-radius: 12px !important; width: 100%; }
+.st-key-lampcard button[data-testid="stBaseButton-secondary"] *, .st-key-lampcard button[data-testid="stBaseButton-secondary"] p { color: #b7fad8 !important; font-weight: 600 !important; }
+.st-key-lampcard button[data-testid="stBaseButton-secondary"]:hover { background: rgba(45, 240, 141, 0.12) !important; border-color: #2df08d !important; }
+.st-key-lampcard button[data-testid^="stFormSubmitButton"], .st-key-lampcard button[data-testid="stBaseButton-primaryFormSubmit"] { width: 100%; }
+.st-key-lampcard [data-testid="stAlertContainer"] * { color: inherit; }
 
 @keyframes fadeup { from { opacity: 0; } to { opacity: 1; } }
 @keyframes flick { 0% { opacity: 0; } 30% { opacity: 0.85; } 45% { opacity: 0.7; } 100% { opacity: 1; } }
@@ -1811,9 +1821,11 @@ def landing_page():
               pending = st.session_state.get("pending_signup")
               if pending:
                 p_email = pending[1].strip().lower()
-                st.markdown(f'<p class="aihead">{t("Check your email")}</p>', unsafe_allow_html=True)
-                st.caption(t("We sent a 6-digit code to") + " " + p_email)
-                with st.form("code_form"):
+                st.markdown(
+                    f'<div class="codehead">{t("Check your email")}</div>'
+                    f'<p class="codetext">{t("We sent a 6-digit code to")} <b>{escape(p_email)}</b></p>',
+                    unsafe_allow_html=True)
+                with st.container(key="codebox"), st.form("code_form"):
                     code_in = st.text_input(t("6-digit code"), key="signup_code", max_chars=6)
                     submit_code = st.form_submit_button(t("Verify and create account"), type="primary")
                 if submit_code:

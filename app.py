@@ -5,10 +5,12 @@ import os
 import re
 import secrets
 import shutil
+import smtplib
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime
+from email.message import EmailMessage
 from html import escape
 
 import streamlit as st
@@ -19,56 +21,40 @@ from translations import AI_LANGUAGE_NAME, LANGUAGES, POSITION, TEXTS
 
 # ---------- Page setup ----------
 def make_icon(size=128, dark=True):
-    """The Gigflare icon: an arc floor lamp that is also the letter f. Used for the browser tab."""
+    """The Gigflare icon: a bold black f on a sand tile with an orange dot. Used for the browser tab."""
     try:
         from PIL import Image, ImageDraw
         k = 4 * size / 120  # draw 4 times bigger, then shrink for smooth edges
         big = int(size * 4)
-        fg = (110, 245, 178, 255) if dark else (7, 11, 16, 255)
-        shade = (232, 239, 242, 255) if dark else (7, 11, 16, 255)
-        tile = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        tile = Image.new("RGBA", (big, big))
         td = ImageDraw.Draw(tile)
-        if dark:
-            for y in range(big):  # soft top-left to bottom-right shade of dark green
-                f = y / big
-                c = (int(16 - 9 * f), int(23 - 12 * f), int(31 - 15 * f), 255)
-                td.line([(0, y), (big, y)], fill=c)
-        else:
-            td.rectangle((0, 0, big, big), fill=(47, 240, 142, 255))
+        for y in range(big):  # soft sand shade from top to bottom
+            f = y / big
+            td.line([(0, y), (big, y)], fill=(int(241 - 11 * f), int(231 - 14 * f), int(216 - 20 * f), 255))
         mask = Image.new("L", (big, big), 0)
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, big - 1, big - 1), radius=int(27 * k), fill=255)
         art = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-        # light cone with a fading top-to-bottom glow
-        cone = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-        cd = ImageDraw.Draw(cone)
-        for y in range(48 * 10, 110 * 10):
-            yy = y / 10
-            u = (yy - 48) / 62
-            left, right = 64 + (50 - 64) * u, 98 + (112 - 98) * u
-            alpha = int(255 * (0.6 if dark else 0.4) * (1 - u))
-            cd.line([(left * k, yy * k), (right * k, yy * k)], fill=fg[:3] + (alpha,), width=max(1, int(k / 5)))
-        art.alpha_composite(cone)
         d = ImageDraw.Draw(art)
+        ink = (21, 23, 26, 255)
 
         def stroke(points, width):
             r = width * k / 2
-            for (x1, y1), (x2, y2) in zip(points, points[1:]):  # stamp small circles along the path: smooth and round
+            for (x1, y1), (x2, y2) in zip(points, points[1:]):  # small circles along the path: smooth and round
                 steps = max(2, int(((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5 * 4))
                 for n in range(steps + 1):
                     x = x1 + (x2 - x1) * n / steps
                     y = y1 + (y2 - y1) * n / steps
-                    d.ellipse((x * k - r, y * k - r, x * k + r, y * k + r), fill=fg)
+                    d.ellipse((x * k - r, y * k - r, x * k + r, y * k + r), fill=ink)
 
         curve = []
-        for n in range(41):  # the arm of the lamp: a smooth curve from the stem up and over
+        for n in range(41):  # the top of the f: one smooth curve from the stem up and over
             u = n / 40
-            x = (1 - u) ** 3 * 40 + 3 * (1 - u) ** 2 * u * 40 + 3 * (1 - u) * u ** 2 * 56 + u ** 3 * 78
-            y = (1 - u) ** 3 * 56 + 3 * (1 - u) ** 2 * u * 32 + 3 * (1 - u) * u ** 2 * 22 + u ** 3 * 24
+            x = (1 - u) ** 3 * 50 + 3 * (1 - u) ** 2 * u * 50 + 3 * (1 - u) * u ** 2 * 62 + u ** 3 * 86
+            y = (1 - u) ** 3 * 54 + 3 * (1 - u) ** 2 * u * 34 + 3 * (1 - u) * u ** 2 * 24 + u ** 3 * 26
             curve.append((x, y))
-        stroke([(40, 106), (40, 56)] + curve, 10)
-        stroke([(24, 66), (58, 66)], 10)
-        stroke([(80, 24), (80, 32)], 5)
-        d.polygon([(70 * k, 32 * k), (90 * k, 32 * k), (100 * k, 48 * k), (60 * k, 48 * k)], fill=shade)
+        stroke([(50, 96), (50, 54)] + curve, 13)
+        stroke([(34, 58), (76, 58)], 13)
+        d.ellipse((81 * k, 17 * k, 99 * k, 35 * k), fill=(255, 106, 43, 255))
         out = Image.new("RGBA", (big, big), (0, 0, 0, 0))
         out.paste(tile, (0, 0), mask)
         out.alpha_composite(art)
@@ -114,17 +100,14 @@ def lang_picker(where):
         )
 
 
-# The Gigflare logo: a lamp with a glowing bulb (drawn as a tiny picture)
+# The Gigflare logo: a bold f with an orange dot on a sand tile (drawn as a tiny picture)
 LOGO_SVG = (
     '<svg viewBox="0 0 120 120" width="100%" height="100%" aria-hidden="true">'
-    '<defs><linearGradient id="gfbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#080c12"/><stop offset="1" stop-color="#040608"/></linearGradient>'
-    '<linearGradient id="gfbeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4ef29f" stop-opacity=".6"/><stop offset="1" stop-color="#4ef29f" stop-opacity="0"/></linearGradient></defs>'
-    '<rect width="120" height="120" rx="27" fill="url(#gfbg)"/><rect x="1" y="1" width="118" height="118" rx="26" fill="none" stroke="#2df08d" stroke-opacity=".35" stroke-width="2"/>'
-    '<path d="M64 48L98 48L112 110L50 110Z" fill="url(#gfbeam)"/>'
-    '<path d="M40 106V56C40 32 56 22 78 24" fill="none" stroke="#4ef29f" stroke-width="10" stroke-linecap="round"/>'
-    '<line x1="24" y1="66" x2="58" y2="66" stroke="#4ef29f" stroke-width="10" stroke-linecap="round"/>'
-    '<line x1="80" y1="24" x2="80" y2="32" stroke="#4ef29f" stroke-width="5" stroke-linecap="round"/>'
-    '<path d="M70 32L90 32L100 48L60 48Z" fill="#b7fad8"/></svg>'
+    '<defs><linearGradient id="gfbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1e7d8"/><stop offset="1" stop-color="#e6d9c4"/></linearGradient></defs>'
+    '<rect width="120" height="120" rx="27" fill="url(#gfbg)"/>'
+    '<path d="M50 96V54c0-20 12-30 36-28" fill="none" stroke="#15171a" stroke-width="13" stroke-linecap="round"/>'
+    '<path d="M34 58h42" stroke="#15171a" stroke-width="13" stroke-linecap="round"/>'
+    '<circle cx="90" cy="26" r="9" fill="#ff6a2b"/></svg>'
 )
 
 # ---------- Look and feel (CSS) ----------
@@ -757,8 +740,8 @@ def import_old_files(user_id):
             os.rename(old, old + ".imported")
 
 
-def sign_up(name, email, password, confirm, recovery=""):
-    """Create an account. Returns (user, error message)."""
+def sign_up(name, email, password, confirm, recovery="", check_only=False):
+    """Create an account. Returns (user, error message). With check_only=True it only checks the details."""
     name = name.strip()
     email = email.strip().lower()
     users = load_users()
@@ -774,6 +757,8 @@ def sign_up(name, email, password, confirm, recovery=""):
         return None, t("Please enter a recovery word (at least 6 characters). You need it if you forget your password.")
     if email in users:
         return None, t("This email already has an account. Please log in.")
+    if check_only:
+        return None, ""
     salt = secrets.token_hex(16)
     rsalt = secrets.token_hex(16)
     users[email] = {
@@ -788,6 +773,85 @@ def sign_up(name, email, password, confirm, recovery=""):
     user = make_user(email, name)
     import_old_files(user["id"])
     return user, ""
+
+
+# ---------- Email code (OTP) so nobody can sign up with someone else's email ----------
+# A 6-digit code is emailed. It works for 10 minutes and only 5 wrong tries are allowed.
+# The code is saved only in scrambled form. Emails go out through a Gmail account (see SMTP_USER and SMTP_PASSWORD in secrets).
+OTP_MINUTES = 10
+OTP_MAX_TRIES = 5
+OTP_RESEND_SECONDS = 60
+OTP_MAX_SENDS_PER_HOUR = 5
+
+
+def _secret(name):
+    try:
+        value = st.secrets.get(name, "")
+    except Exception:
+        value = ""
+    return value or os.environ.get(name, "")
+
+
+def email_codes_on():
+    """True when the email account for sending codes is set up."""
+    return bool(_secret("SMTP_USER") and _secret("SMTP_PASSWORD"))
+
+
+def otp_name(email):
+    return "otp_" + hashlib.sha256(email.encode()).hexdigest()[:16]
+
+
+def send_email(to, subject, body):
+    """Send one plain email. Returns True if it worked."""
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = f"Gigflare <{_secret('SMTP_USER')}>"
+    msg["To"] = to
+    msg.set_content(body)
+    try:
+        with smtplib.SMTP_SSL(_secret("SMTP_HOST") or "smtp.gmail.com", 465, timeout=15) as server:
+            server.login(_secret("SMTP_USER"), _secret("SMTP_PASSWORD"))
+            server.send_message(msg)
+        return True
+    except Exception:
+        return False
+
+
+def send_signup_code(email):
+    """Make a new code and email it. Returns (ok, message)."""
+    name = otp_name(email)
+    rec = store_get(name, {})
+    now = time.time()
+    sends = [x for x in rec.get("sends", []) if now - x < 3600]
+    if rec.get("sends") and now - rec["sends"][-1] < OTP_RESEND_SECONDS:
+        return False, t("Please wait a minute before asking for a new code.")
+    if len(sends) >= OTP_MAX_SENDS_PER_HOUR:
+        return False, t("Too many codes were sent to this email. Please try again in an hour.")
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    salt = secrets.token_hex(16)
+    body = (f"Your Gigflare code is {code}\n\nIt works for {OTP_MINUTES} minutes. "
+            "If you did not try to sign up for Gigflare, you can ignore this email.")
+    if not send_email(email, "Your Gigflare verification code", body):
+        return False, t("We could not send the email. Please check the address and try again.")
+    store_set(name, {"salt": salt, "hash": hash_password(code, salt), "exp": now + OTP_MINUTES * 60,
+                     "tries": 0, "sends": sends + [now]})
+    return True, ""
+
+
+def check_signup_code(email, code):
+    """Check the code the person typed. Returns (ok, message)."""
+    name = otp_name(email)
+    rec = store_get(name, {})
+    if not rec.get("hash") or time.time() > rec.get("exp", 0):
+        return False, t("This code has expired. Please ask for a new one.")
+    if rec.get("tries", 0) >= OTP_MAX_TRIES:
+        return False, t("Too many wrong codes. Please ask for a new one.")
+    if not hmac.compare_digest(hash_password(code.strip(), rec["salt"]), rec["hash"]):
+        rec["tries"] = rec.get("tries", 0) + 1
+        store_set(name, rec)
+        return False, t("That code is not right. Please try again.")
+    store_delete(name)
+    return True, ""
 
 
 # Guessing protection: after 5 wrong tries for one email, that email is locked for 15 minutes.
@@ -1744,6 +1808,36 @@ def landing_page():
                         st.error(login_msg)
 
             with tab_up:
+              pending = st.session_state.get("pending_signup")
+              if pending:
+                p_email = pending[1].strip().lower()
+                st.markdown(f'<p class="aihead">{t("Check your email")}</p>', unsafe_allow_html=True)
+                st.caption(t("We sent a 6-digit code to") + " " + p_email)
+                with st.form("code_form"):
+                    code_in = st.text_input(t("6-digit code"), key="signup_code", max_chars=6)
+                    submit_code = st.form_submit_button(t("Verify and create account"), type="primary")
+                if submit_code:
+                    ok, message = check_signup_code(p_email, code_in)
+                    if ok:
+                        user, error = sign_up(*pending)
+                        st.session_state.pop("pending_signup", None)
+                        if user:
+                            st.session_state.user = user
+                            st.session_state.just_logged_in = True
+                            start_session(user["email"])
+                            st.rerun()
+                        else:
+                            st.error(error)
+                    else:
+                        st.error(message)
+                c1, c2 = st.columns(2)
+                if c1.button(t("Send a new code"), key="resend_code"):
+                    ok, message = send_signup_code(p_email)
+                    (st.success if ok else st.error)(t("A new code was sent.") if ok else message)
+                if c2.button(t("Change email"), key="cancel_code"):
+                    st.session_state.pop("pending_signup", None)
+                    st.rerun()
+              else:
                 with st.form("signup_form"):
                     name = st.text_input(t("Full name"), key="signup_name")
                     email = st.text_input(t("Email"), key="signup_email")
@@ -1753,14 +1847,25 @@ def landing_page():
                                              help=t("A word only you know, for example your first school or favourite food. Remember it."))
                     submit_up = st.form_submit_button(t("Create account"), type="primary")
                 if submit_up:
-                    user, error = sign_up(name, email, password, confirm, recovery)
-                    if user:
-                        st.session_state.user = user
-                        st.session_state.just_logged_in = True
-                        start_session(user["email"])
-                        st.rerun()
-                    else:
+                    user, error = sign_up(name, email, password, confirm, recovery, check_only=True)
+                    if error:
                         st.error(error)
+                    elif not email_codes_on():
+                        user, error = sign_up(name, email, password, confirm, recovery)
+                        if user:
+                            st.session_state.user = user
+                            st.session_state.just_logged_in = True
+                            start_session(user["email"])
+                            st.rerun()
+                        else:
+                            st.error(error)
+                    else:
+                        ok, message = send_signup_code(email.strip().lower())
+                        if ok:
+                            st.session_state.pending_signup = (name, email, password, confirm, recovery)
+                            st.rerun()
+                        else:
+                            st.error(message)
 
             with tab_fp:
                 with st.form("forgot_form"):

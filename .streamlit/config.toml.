@@ -1,9 +1,19 @@
 [theme]
 base = "light"
-primaryColor = "#16a05a"
+primaryColor = "#30f08f"
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3faf5"
-textColor = "#0f2a1a"
+secondaryBackgroundColor = "#e8eff2"
+textColor = "#05080c"
 
 [client]
-toolbarMode = "minimal" 
+# Visitors never see error details or file paths
+showErrorDetails = "none"
+toolbarMode = "viewer"
+
+[server]
+enableXsrfProtection = true
+enableCORS = true
+maxUploadSize = 10
+
+[browser]
+gatherUsageStats = false

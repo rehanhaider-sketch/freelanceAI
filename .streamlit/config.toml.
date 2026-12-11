@@ -3,7 +3,7 @@ base = "light"
 primaryColor = "#30f08f"
 backgroundColor = "#ffffff"
 secondaryBackgroundColor = "#e8eff2"
-textColor = "#05080c"
+textColor = "#06141b"
 
 [client]
 # Visitors never see error details or file paths
